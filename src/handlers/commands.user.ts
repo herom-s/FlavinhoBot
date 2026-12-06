@@ -70,7 +70,18 @@ export function registerUserCommands(bot: Bot, s: Services): void {
     if (!(await isVerified(s, ctx.from.id))) {
       return void (await sendDm(s.api, ctx.chat.id, msg.precisaVerificarAntes));
     }
-    const login = (typeof ctx.match === "string" ? ctx.match : "").trim().split(/\s+/)[0] ?? "";
+    const arg = (typeof ctx.match === "string" ? ctx.match : "").trim().split(/\s+/)[0] ?? "";
+    let login = arg;
+    let label = arg;
+    if (arg.startsWith("@")) {
+      // @ do Telegram → login da Intra, só entre membros com cordão (quem verificou ligou os dois).
+      const member = await s.repo.getMemberByUsername(arg.slice(1));
+      if (!member || member.revokedReason) {
+        return void (await sendDm(s.api, ctx.chat.id, msg.ondeArrobaDesconhecido(arg)));
+      }
+      login = member.intraLogin;
+      label = `${arg} (${member.intraLogin})`;
+    }
     if (!LOGIN_RE.test(login)) return void (await sendDm(s.api, ctx.chat.id, msg.ondeUso));
     if (!peerLimiter.allow(String(ctx.from.id))) {
       return void (await sendDm(s.api, ctx.chat.id, msg.rateLimited));
@@ -84,13 +95,13 @@ export function registerUserCommands(bot: Bot, s: Services): void {
     const text =
       loc.status === "online"
         ? s.config.allowedCampusIds.length && !s.config.allowedCampusIds.includes(loc.campusId)
-          ? msg.ondeOutroCampus(login, loc.host, loc.campusId)
-          : msg.ondeOnline(login, loc.host, horaBr(loc.since))
+          ? msg.ondeOutroCampus(label, loc.host, loc.campusId)
+          : msg.ondeOnline(label, loc.host, horaBr(loc.since))
         : loc.status === "offline"
-          ? msg.ondeOffline(login, horaBr(loc.lastSeen), loc.lastHost)
+          ? msg.ondeOffline(label, horaBr(loc.lastSeen), loc.lastHost)
           : loc.status === "never"
-            ? msg.ondeNunca(login)
-            : msg.ondeNaoEncontrado(login);
+            ? msg.ondeNunca(label)
+            : msg.ondeNaoEncontrado(label);
     await sendDm(s.api, ctx.chat.id, text);
   });
 

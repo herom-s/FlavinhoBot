@@ -167,7 +167,7 @@ Para trocar de banco (Postgres no Supabase ou Neon, por exemplo), implemente a i
 
 **Descrição dos grupos.** A Bot API não devolve `description` no `getChat` para grupos que fazem parte de uma Comunidade do Telegram (só o campo `community`, com id e nome). Por isso os admins definem a descrição com `/descricao` (coluna `custom_description`), que vale por cima da do Telegram e não é apagada pelas atualizações.
 
-**Peerfinder (`/onde`).** Consulta `GET /v2/users/:login/locations?sort=-begin_at&page[size]=1` com o token de app: a sessão mais recente sem `end_at` é onde a pessoa está logada. Só para quem tem o cordão, e com limite próprio (6 por minuto por pessoa) para não gastar a cota da API da 42. Nada é salvo.
+**Peerfinder (`/onde`).** Consulta `GET /v2/users/:login/locations?sort=-begin_at&page[size]=1` com o token de app: a sessão mais recente sem `end_at` é onde a pessoa está logada. Aceita também o @ do Telegram, resolvido para o login da Intra só entre membros com cordão (quem nunca verificou não tem os dois ligados). Só para quem tem o cordão, e com limite próprio (6 por minuto por pessoa) para não gastar a cota da API da 42. Nada é salvo.
 
 **Comando `/avisar`.** A spec pede um aviso fixado para membros antigos com prazo, mas não listava um comando para isso.
 

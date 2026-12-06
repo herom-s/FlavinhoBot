@@ -16,7 +16,7 @@ export const USER_COMMANDS: CommandInfo[] = [
   {
     command: "onde",
     description: "Peerfinder: em qual computador do cluster alguém está",
-    usage: "<login>",
+    usage: "<login | @usuario>",
   },
   { command: "links", description: "Links úteis da comunidade" },
   { command: "privacidade", description: "Quais dados eu guardo e por quê" },

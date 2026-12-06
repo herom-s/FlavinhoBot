@@ -97,7 +97,12 @@ export const msg = {
   grupos: "Os grupos da 42 Comunidade 👇",
 
   // ---------- peerfinder ----------
-  ondeUso: "Uso: <code>/onde login</code>, com o login da Intra. Ex.: <code>/onde caide-so</code>",
+  ondeUso:
+    "Uso: <code>/onde login</code> (login da Intra) ou <code>/onde @usuario</code> (@ do Telegram). " +
+    "Ex.: <code>/onde caide-so</code>",
+  ondeArrobaDesconhecido: (arroba: string) =>
+    `Não conheço ${escapeHtml(arroba)}, jovem. O @ só funciona com quem já pegou o cordão comigo; ` +
+    "tenta pelo login da Intra.",
   ondeOnline: (login: string, host: string, desde: string) =>
     `📍 <b>${escapeHtml(login)}</b> está no campus, em <code>${escapeHtml(host)}</code> desde ${desde}.`,
   ondeOutroCampus: (login: string, host: string, campusId: number) =>
@@ -179,8 +184,10 @@ export const msg = {
     "🔒 <b>Privacidade (LGPD)</b>\n\n" +
     "<b>O que eu guardo:</b> seu ID e @ do Telegram, seu login e ID da Intra, seu status " +
     "(cadete, alumni, staff ou liberação manual), seu campus e as datas de verificação e consentimento.\n\n" +
-    "<b>Pra quê:</b> só pra controlar o acesso aos grupos da 42 Comunidade e revalidar o acesso " +
-    "de tempos em tempos.\n\n" +
+    "<b>Pra quê:</b> controlar o acesso aos grupos da 42 Comunidade e revalidar o acesso " +
+    "de tempos em tempos. Também uso a ligação entre seu @ e seu login no peerfinder: quem tem o " +
+    "cordão pode mandar <code>/onde @seu_usuario</code> pra ver em qual computador do campus você está " +
+    "(a localização vem da Intra na hora; eu não guardo).\n\n" +
     "<b>O que eu NÃO guardo:</b> senha (eu nunca vejo), tokens, e-mail, nome, foto, telefone ou notas.\n\n" +
     "Registros de verificações negadas são apagados em até 90 dias.\n" +
     "Quer apagar tudo? Manda /apagar_dados.",

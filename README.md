@@ -81,17 +81,17 @@ Admins podem abrir exceções com `/allow` e bloquear com `/deny`.
 
 **No privado com o bot**
 
-| Comando         | O que faz                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------- |
-| `/start`        | explica o bot e inicia a verificação (ou entrega os convites, se já verificou)                          |
-| `/status`       | mostra se você está verificado e até quando                                                             |
-| `/grupos`       | lista os grupos da comunidade e do que cada um trata                                                    |
-| `/onde <login>` | peerfinder: mostra em qual computador do cluster a pessoa está logada agora (só para quem tem o cordão) |
-| `/links`        | links úteis da comunidade                                                                               |
-| `/privacidade`  | quais dados o bot guarda e por quê                                                                      |
-| `/apagar_dados` | apaga seus dados e tira você dos grupos                                                                 |
-| `/ajuda`        | como falar com um admin                                                                                 |
-| `/help`         | lista os comandos                                                                                       |
+| Comando              | O que faz                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/start`             | explica o bot e inicia a verificação (ou entrega os convites, se já verificou)                                                                                          |
+| `/status`            | mostra se você está verificado e até quando                                                                                                                             |
+| `/grupos`            | lista os grupos da comunidade e do que cada um trata                                                                                                                    |
+| `/onde <login ou @>` | peerfinder: mostra em qual computador do cluster a pessoa está logada agora, pelo login da Intra ou pelo @ do Telegram de quem tem o cordão (só para quem tem o cordão) |
+| `/links`             | links úteis da comunidade                                                                                                                                               |
+| `/privacidade`       | quais dados o bot guarda e por quê                                                                                                                                      |
+| `/apagar_dados`      | apaga seus dados e tira você dos grupos                                                                                                                                 |
+| `/ajuda`             | como falar com um admin                                                                                                                                                 |
+| `/help`              | lista os comandos                                                                                                                                                       |
 
 **Para admins** (no privado, no chat de admins ou num grupo protegido, onde o bot apaga o comando e responde no privado; para quem não é admin, o bot não responde)
 

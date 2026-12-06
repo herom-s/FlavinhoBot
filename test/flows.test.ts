@@ -661,6 +661,37 @@ describe("peerfinder (/onde)", () => {
     expect(await ask(h, "/peer ninguem")).toContain("Não achei");
   });
 
+  it("aceita o @ do Telegram de quem tem o cordão", async () => {
+    const h = new Harness();
+    await verify(h);
+    await h.repo.upsertMember({
+      telegramId: 555,
+      telegramUsername: "caide",
+      intraId: 192627,
+      intraLogin: "caide-so",
+      status: "cadete_ativo",
+      campusId: 20,
+      verifiedAt: h.clock.toISOString(),
+      lastCheckedAt: h.clock.toISOString(),
+      consentAt: h.clock.toISOString(),
+      revokedReason: null,
+    });
+    h.intraLocations.set("caide-so", [
+      { host: "c3r4s5", begin_at: "2026-11-15T11:00:00.000Z", end_at: null, campus_id: 20 },
+    ]);
+    const text = await ask(h, "/onde @Caide");
+    expect(text).toContain("@Caide (caide-so)");
+    expect(text).toContain("<code>c3r4s5</code>");
+  });
+
+  it("@ de quem não tem o cordão não é resolvido (nem consulta a Intra)", async () => {
+    const h = new Harness();
+    await verify(h);
+    await h.repo.markSeen(777, CHAT_A, "fantasma", h.clock.toISOString());
+    expect(await ask(h, "/onde @fantasma")).toContain("Não conheço @fantasma");
+    expect(h.intraCalls).toHaveLength(0);
+  });
+
   it("exige o cordão e um login válido", async () => {
     const h = new Harness();
     expect(await ask(h, "/onde caide-so")).toContain("elegante");
