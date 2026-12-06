@@ -96,6 +96,19 @@ export const msg = {
   links: "Links úteis da comunidade 👇",
   grupos: "Os grupos da 42 Comunidade 👇",
 
+  // ---------- peerfinder ----------
+  ondeUso: "Uso: <code>/onde login</code>, com o login da Intra. Ex.: <code>/onde caide-so</code>",
+  ondeOnline: (login: string, host: string, desde: string) =>
+    `📍 <b>${escapeHtml(login)}</b> está no campus, em <code>${escapeHtml(host)}</code> desde ${desde}.`,
+  ondeOutroCampus: (login: string, host: string, campusId: number) =>
+    `📍 <b>${escapeHtml(login)}</b> está logado em <code>${escapeHtml(host)}</code>, mas em outro campus (${campusId}).`,
+  ondeOffline: (login: string, quando: string, host: string) =>
+    `💤 <b>${escapeHtml(login)}</b> não está logado agora. Última vez: ${quando}, em <code>${escapeHtml(host)}</code>.`,
+  ondeNunca: (login: string) => `<b>${escapeHtml(login)}</b> nunca logou num computador do campus.`,
+  ondeNaoEncontrado: (login: string) =>
+    `Não achei <b>${escapeHtml(login)}</b> na Intra. Confere o login, jovem.`,
+  ondeErro: "A Intra não respondeu agora. Tenta de novo daqui a pouco.",
+
   // ---------- proteção de grupos (admins) ----------
   novoChat: (title: string, chatId: number) =>
     `🆕 Fui adicionado como admin ao chat <b>${escapeHtml(title)}</b> (id <code>${chatId}</code>). ` +

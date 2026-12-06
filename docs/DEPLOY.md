@@ -200,16 +200,16 @@ Quem nunca fala nem entra depois da chegada do bot não aparece na lista. Essa �
 
 Os valores abaixo ficam na seção `[vars]` do [`wrangler.toml`](../wrangler.toml), porque não são sensíveis. Mude, faça o commit e o deploy aplica.
 
-| Variável                     | Padrão no `wrangler.toml` | O que é                                                                    |
-| ---------------------------- | ------------------------- | -------------------------------------------------------------------------- |
-| `ALLOWED_CAMPUS_IDS`         | `20`                      | campus aceitos. `20` é a 42 São Paulo. Vazio aceita qualquer campus        |
-| `ALLOW_STAFF`                | `true`                    | libera contas de staff da 42                                               |
-| `REVERIFY_DAYS`              | `30`                      | por quantos dias uma verificação vale                                      |
-| `AUTO_REMOVE`                | `false`                   | remove automaticamente quem perdeu o acesso. Desligado, só avisa os admins |
-| `JOIN_REQUEST_TIMEOUT_HOURS` | `24`                      | depois disso, pedidos não concluídos são recusados                         |
-| `GRANDFATHER_DAYS`           | `14`                      | prazo para quem já estava nos grupos verificar                             |
-| `INTRA_MAIN_CURSUS_ID`       | `21`                      | ID do 42cursus                                                             |
-| `REVERIFY_MAX_PER_RUN`       | `30`                      | máximo de revalidações por execução do cron                                |
+| Variável                     | Padrão no `wrangler.toml` | O que é                                                                                                                               |
+| ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ALLOWED_CAMPUS_IDS`         | `20`                      | campus aceitos. `20` é a 42 São Paulo. Vazio aceita qualquer campus                                                                   |
+| `ALLOW_STAFF`                | `true`                    | libera contas de staff da 42                                                                                                          |
+| `REVERIFY_DAYS`              | `30`                      | por quantos dias uma verificação vale                                                                                                 |
+| `AUTO_REMOVE`                | `true`                    | remove (sem banir) quem perdeu o acesso na revalidação e quem não verificou até o prazo do `/avisar`. Com `false`, só avisa os admins |
+| `JOIN_REQUEST_TIMEOUT_HOURS` | `24`                      | depois disso, pedidos não concluídos são recusados                                                                                    |
+| `GRANDFATHER_DAYS`           | `14`                      | prazo para quem já estava nos grupos verificar                                                                                        |
+| `INTRA_MAIN_CURSUS_ID`       | `21`                      | ID do 42cursus                                                                                                                        |
+| `REVERIFY_MAX_PER_RUN`       | `30`                      | máximo de revalidações por execução do cron                                                                                           |
 
 Se alguma variável estiver faltando ou inválida, o Worker responde 500 e o log diz exatamente qual é.
 

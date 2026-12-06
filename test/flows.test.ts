@@ -613,6 +613,63 @@ describe("comandos de admin nos grupos protegidos", () => {
   });
 });
 
+describe("peerfinder (/onde)", () => {
+  const verify = (h: Harness) =>
+    h.repo.upsertMember({
+      telegramId: USER,
+      telegramUsername: null,
+      intraId: 1,
+      intraLogin: "eu",
+      status: "cadete_ativo",
+      campusId: 20,
+      verifiedAt: h.clock.toISOString(),
+      lastCheckedAt: h.clock.toISOString(),
+      consentAt: h.clock.toISOString(),
+      revokedReason: null,
+    });
+  const ask = async (h: Harness, text: string) => {
+    await h.update(privateCommand(USER, text));
+    return String(h.callsOf("sendMessage").at(-1)!.payload.text);
+  };
+
+  it("mostra o computador de quem está logado agora", async () => {
+    const h = new Harness();
+    await verify(h);
+    h.intraLocations.set("caide-so", [
+      { host: "c1r2s3", begin_at: "2026-11-15T11:00:00.000Z", end_at: null, campus_id: 20 },
+    ]);
+    const text = await ask(h, "/onde caide-so");
+    expect(text).toContain("<code>c1r2s3</code>");
+    expect(text).toContain("15/11, 08:00");
+    expect(h.intraCalls.at(-1)).toContain("sort=-begin_at");
+  });
+
+  it("quem não está logado, quem nunca logou e login inexistente", async () => {
+    const h = new Harness();
+    await verify(h);
+    h.intraLocations.set("fora", [
+      {
+        host: "c2r1s1",
+        begin_at: "2026-11-14T11:00:00.000Z",
+        end_at: "2026-11-14T20:00:00.000Z",
+        campus_id: 20,
+      },
+    ]);
+    h.intraLocations.set("novato", []);
+    expect(await ask(h, "/onde fora")).toContain("não está logado agora");
+    expect(await ask(h, "/onde novato")).toContain("nunca logou");
+    expect(await ask(h, "/peer ninguem")).toContain("Não achei");
+  });
+
+  it("exige o cordão e um login válido", async () => {
+    const h = new Harness();
+    expect(await ask(h, "/onde caide-so")).toContain("elegante");
+    await verify(h);
+    expect(await ask(h, "/onde")).toContain("Uso:");
+    expect(h.intraCalls).toHaveLength(0);
+  });
+});
+
 describe("/intra", () => {
   it("mostra os campos da Intra e a decisão do bot, sem gravar nada", async () => {
     const h = new Harness();

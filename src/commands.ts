@@ -13,6 +13,11 @@ export const USER_COMMANDS: CommandInfo[] = [
   { command: "start", description: "Verificar pela Intra e entrar na comunidade" },
   { command: "status", description: "Ver se você está verificado" },
   { command: "grupos", description: "Os grupos da comunidade e do que cada um trata" },
+  {
+    command: "onde",
+    description: "Peerfinder: em qual computador do cluster alguém está",
+    usage: "<login>",
+  },
   { command: "links", description: "Links úteis da comunidade" },
   { command: "privacidade", description: "Quais dados eu guardo e por quê" },
   { command: "apagar_dados", description: "Apagar seus dados e sair dos grupos" },

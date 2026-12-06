@@ -27,7 +27,7 @@ ADMIN_IDS = "0"                    # telegram_ids dos admins, separados por vír
 ALLOWED_CAMPUS_IDS = "20"          # 42 São Paulo; vazio = qualquer campus
 ALLOW_STAFF = "true"
 REVERIFY_DAYS = "30"
-AUTO_REMOVE = "false"
+AUTO_REMOVE = "true"
 JOIN_REQUEST_TIMEOUT_HOURS = "24"
 GRANDFATHER_DAYS = "14"
 INTRA_MAIN_CURSUS_ID = "21"        # 42cursus

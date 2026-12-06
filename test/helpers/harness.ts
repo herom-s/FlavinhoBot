@@ -59,6 +59,8 @@ export class Harness {
   me: IntraUser | null = null;
   /** Usuários retornados por GET /v2/users/:id. */
   readonly intraUsers = new Map<number, IntraUser>();
+  /** Sessões de login no campus por login (GET /v2/users/:login/locations), mais recente primeiro. */
+  readonly intraLocations = new Map<string, unknown[]>();
   /** Respostas forçadas para a Intra (ex.: 429), consumidas em ordem. */
   readonly intraQueue: Response[] = [];
   /** Falhas forçadas por método da Bot API. */
@@ -111,6 +113,11 @@ export class Harness {
       return json({ access_token: isApp ? APP_TOKEN : USER_TOKEN, expires_in: 7200 });
     }
     if (path === "/v2/me") return this.me ? json(this.me) : json({}, 401);
+    const loc = path.match(/^\/v2\/users\/([^/]+)\/locations$/);
+    if (loc) {
+      const list = this.intraLocations.get(decodeURIComponent(loc[1]!));
+      return list ? json(list) : json({}, 404);
+    }
     const m = path.match(/^\/v2\/users\/([^/]+)$/);
     if (m) {
       const key = decodeURIComponent(m[1]!);

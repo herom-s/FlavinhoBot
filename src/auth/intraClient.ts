@@ -14,6 +14,12 @@ export class IntraError extends Error {
   }
 }
 
+export type IntraLocation =
+  | { status: "online"; host: string; since: string; campusId: number }
+  | { status: "offline"; lastHost: string; lastSeen: string }
+  | { status: "never" }
+  | { status: "not_found" };
+
 export interface IntraClientOptions {
   baseUrl: string;
   clientId: string;
@@ -82,6 +88,28 @@ export class IntraClient {
     if (res.status === 404) return null;
     if (!res.ok) throw new IntraError(`GET /v2/users/:id falhou`, res.status);
     return (await res.json()) as IntraUser;
+  }
+
+  /**
+   * Onde a pessoa está logada no campus agora (peerfinder). Usa a sessão mais recente:
+   * sem `end_at` = logada naquele host.
+   */
+  async getLocation(login: string): Promise<IntraLocation> {
+    const path = `/v2/users/${encodeURIComponent(login)}/locations?sort=-begin_at&page[size]=1`;
+    const res = await this.request(path, await this.getAppToken());
+    if (res.status === 404) return { status: "not_found" };
+    if (!res.ok) throw new IntraError("GET /v2/users/:login/locations falhou", res.status);
+    const [last] = (await res.json()) as {
+      host: string;
+      begin_at: string;
+      end_at: string | null;
+      campus_id: number;
+    }[];
+    if (!last) return { status: "never" };
+    if (last.end_at === null) {
+      return { status: "online", host: last.host, since: last.begin_at, campusId: last.campus_id };
+    }
+    return { status: "offline", lastHost: last.host, lastSeen: last.end_at };
   }
 
   private async getAppToken(): Promise<string> {

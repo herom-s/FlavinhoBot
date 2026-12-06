@@ -1,5 +1,6 @@
 import { InlineKeyboard, type Bot } from "grammy";
 import { membroVerificado } from "../domain/eligibility";
+import type { IntraLocation } from "../auth/intraClient";
 import { msg } from "../messages";
 import { RateLimiter } from "../rateLimit";
 import {
@@ -18,9 +19,24 @@ const CB_DELETE_YES = "apagar:sim";
 const CB_DELETE_NO = "apagar:nao";
 
 const limiter = new RateLimiter(15, 60_000);
+/** O peerfinder consulta a Intra a cada uso; limite próprio para não gastar a cota da API. */
+const peerLimiter = new RateLimiter(6, 60_000);
+const LOGIN_RE = /^[a-z0-9_-]{1,32}$/i;
+
+const horaBr = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 /** Só para testes: o limite é por isolate e seria compartilhado entre casos de teste. */
-export const resetUserRateLimit = (): void => limiter.clear();
+export const resetUserRateLimit = (): void => {
+  limiter.clear();
+  peerLimiter.clear();
+};
 
 export function registerUserCommands(bot: Bot, s: Services): void {
   const priv = bot.chatType("private");
@@ -47,6 +63,35 @@ export function registerUserCommands(bot: Bot, s: Services): void {
     await sendDm(s.api, user.id, msg.start);
     const pending = (await s.repo.listJoinRequestsForUser(user.id)).map((r) => r.chatId);
     await startVerification(s, user, pending);
+  });
+
+  // Peerfinder: só para quem tem o cordão (a localização é informação interna da 42).
+  priv.command(["onde", "peer"], async (ctx) => {
+    if (!(await isVerified(s, ctx.from.id))) {
+      return void (await sendDm(s.api, ctx.chat.id, msg.precisaVerificarAntes));
+    }
+    const login = (typeof ctx.match === "string" ? ctx.match : "").trim().split(/\s+/)[0] ?? "";
+    if (!LOGIN_RE.test(login)) return void (await sendDm(s.api, ctx.chat.id, msg.ondeUso));
+    if (!peerLimiter.allow(String(ctx.from.id))) {
+      return void (await sendDm(s.api, ctx.chat.id, msg.rateLimited));
+    }
+    let loc: IntraLocation;
+    try {
+      loc = await s.intra.getLocation(login.toLowerCase());
+    } catch {
+      return void (await sendDm(s.api, ctx.chat.id, msg.ondeErro));
+    }
+    const text =
+      loc.status === "online"
+        ? s.config.allowedCampusIds.length && !s.config.allowedCampusIds.includes(loc.campusId)
+          ? msg.ondeOutroCampus(login, loc.host, loc.campusId)
+          : msg.ondeOnline(login, loc.host, horaBr(loc.since))
+        : loc.status === "offline"
+          ? msg.ondeOffline(login, horaBr(loc.lastSeen), loc.lastHost)
+          : loc.status === "never"
+            ? msg.ondeNunca(login)
+            : msg.ondeNaoEncontrado(login);
+    await sendDm(s.api, ctx.chat.id, text);
   });
 
   priv.command("status", async (ctx) => {
