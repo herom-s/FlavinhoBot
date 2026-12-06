@@ -111,6 +111,7 @@ Admins podem abrir exceções com `/allow` e bloquear com `/deny`.
 | `/descricao <texto>`      | dentro do grupo, define a descrição que aparece no `/grupos`                                  |
 | `/nao_verificados`        | quem foi visto nos grupos e ainda não verificou                                               |
 | `/avisar`                 | fixa nos grupos o aviso para membros antigos verificarem                                      |
+| `/onde <login ou @>`      | peerfinder, sem precisar do cordão; funciona também no chat de admins                         |
 | `/admins`                 | lista donos e admins do bot                                                                   |
 | `/novo_admin`             | torna alguém admin (respondendo uma mensagem, ou por id ou @)                                 |
 | `/remover_admin`          | tira alguém de admin                                                                          |

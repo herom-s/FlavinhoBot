@@ -19,6 +19,7 @@ import {
 } from "../services/context";
 import { removeFromChats, safeDecline, sendDm } from "../services/telegram";
 import { adminReply, adminScope } from "./adminScope";
+import { peerfinder } from "./peerfinder";
 
 export const GRANDFATHER_KEY = "grandfather_deadline";
 
@@ -279,6 +280,11 @@ export function registerAdminCommands(bot: Bot, s: Services): void {
     if (!user) return void (await reply(ctx, `Não achei <b>${escapeHtml(login)}</b> na Intra.`));
     const override = await s.repo.getOverride(user.login);
     await reply(ctx, describeIntraUser(user, override, s.now(), s));
+  });
+
+  // Peerfinder para admins: sem exigir o cordão, e também no chat de admins e nos grupos.
+  admin.command(["onde", "peer"], async (ctx) => {
+    await reply(ctx, await peerfinder(s, ctx.from!.id, ctx.match));
   });
 
   admin.command("reverificar", async (ctx) => {

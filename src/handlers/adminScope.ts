@@ -14,9 +14,10 @@ type SendOptions = Parameters<typeof sendDm>[3];
 
 /** Comandos que continuam respondendo no próprio grupo (resposta pública e sem dados sensíveis). */
 const PUBLIC_IN_GROUP = new Set(["help", "chatid"]);
-const PRIVATE_COMMANDS = new Set(
-  ADMIN_COMMANDS.map((c) => c.command).filter((c) => !PUBLIC_IN_GROUP.has(c)),
-);
+const PRIVATE_COMMANDS = new Set([
+  ...ADMIN_COMMANDS.map((c) => c.command).filter((c) => !PUBLIC_IN_GROUP.has(c)),
+  "peer", // apelido do /onde
+]);
 
 const inGroupScope = (s: Services, ctx: Context): boolean =>
   ctx.chat?.type !== "private" && ctx.chat?.id !== s.config.adminChatId;

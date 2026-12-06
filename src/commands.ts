@@ -51,6 +51,11 @@ export const ADMIN_COMMANDS: CommandInfo[] = [
   },
   { command: "nao_verificados", description: "Quem foi visto nos grupos e não verificou" },
   { command: "avisar", description: "Fixa nos grupos o aviso para membros antigos verificarem" },
+  {
+    command: "onde",
+    description: "Peerfinder: em qual computador do cluster alguém está",
+    usage: "<login | @usuario>",
+  },
   { command: "admins", description: "Lista os admins do bot" },
   {
     command: "novo_admin",

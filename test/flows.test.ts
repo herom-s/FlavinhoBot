@@ -692,6 +692,21 @@ describe("peerfinder (/onde)", () => {
     expect(h.intraCalls).toHaveLength(0);
   });
 
+  it("admin usa no chat de admins (sem precisar do cordão) e num grupo protegido", async () => {
+    const h = new Harness();
+    h.intraLocations.set("caide-so", [
+      { host: "c1r2s3", begin_at: "2026-11-15T11:00:00.000Z", end_at: null, campus_id: 20 },
+    ]);
+    await h.update(groupCommand(ADMIN_ID, ADMIN_CHAT, "/onde caide-so"));
+    const inAdminChat = h.callsOf("sendMessage").at(-1)!;
+    expect(inAdminChat.payload.chat_id).toBe(ADMIN_CHAT);
+    expect(String(inAdminChat.payload.text)).toContain("<code>c1r2s3</code>");
+
+    await h.update(groupCommand(ADMIN_ID, CHAT_A, "/peer caide-so"));
+    expect(h.callsOf("deleteMessage").at(-1)!.payload).toMatchObject({ chat_id: CHAT_A });
+    expect(h.callsOf("sendMessage").at(-1)!.payload.chat_id).toBe(ADMIN_ID);
+  });
+
   it("exige o cordão e um login válido", async () => {
     const h = new Harness();
     expect(await ask(h, "/onde caide-so")).toContain("elegante");
