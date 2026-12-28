@@ -1,0 +1,20 @@
+name = "flavinhobot-whatsapp"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Uma sessão do WhatsApp = um Durable Object com o socket do Baileys e as credenciais.
+[[durable_objects.bindings]]
+name = "WHATSAPP"
+class_name = "WhatsAppPoc"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WhatsAppPoc"]
+
+# Para ler o tempo de CPU de cada chamada no painel (Workers → flavinhobot-whatsapp → Logs).
+[observability]
+enabled = true
+
+# Secret (nunca aqui): wrangler secret put POC_TOKEN

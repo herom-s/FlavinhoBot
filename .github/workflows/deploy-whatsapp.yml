@@ -1,0 +1,54 @@
+name: Deploy WhatsApp (PoC)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["whatsapp/**", ".github/workflows/deploy-whatsapp.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-whatsapp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy do worker do WhatsApp
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: whatsapp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      # o postinstall (patches do Baileys) roda com node
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Instalar dependências (aplica os patches do Baileys)
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bunx tsc -p tsconfig.json
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: whatsapp
+          command: deploy
+          secrets: |
+            POC_TOKEN
+        env:
+          POC_TOKEN: ${{ secrets.POC_TOKEN }}
+
+      - name: Health
+        run: |
+          sleep 5
+          curl -fsS https://flavinhobot-whatsapp.heromapp1.workers.dev/health
