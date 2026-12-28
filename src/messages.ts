@@ -227,6 +227,26 @@ export const msg = {
   paginaErro: "Algo deu errado do nosso lado. Tenta de novo pelo Telegram com /start.",
   paginaCancelada: "Login cancelado. Quando quiser, é só mandar /start no Telegram.",
   paginaRateLimited: "Muitas tentativas seguidas. Espera um minutinho e tenta de novo.",
+  paginaCodigoVencido:
+    "Esse login demorou demais ou a página foi recarregada, e a Intra não aceitou. " +
+    "Sem estresse: volta pro Telegram, manda /start e faz o login de novo.",
+  paginaIntraForaTitulo: "A Intra não respondeu",
+  paginaIntraFora:
+    "A Intra parece estar fora do ar ou lenta agora. Tenta de novo daqui a alguns minutos.",
+
+  // ---------- alertas aos admins sobre a Intra ----------
+  alertaSecret:
+    "🔑 <b>A Intra recusou o SECRET do app</b> (invalid_client): ninguém consegue logar nem ser revalidado. " +
+    "Abra o app FlavinhoBot em profile.intra.42.fr/oauth/applications, copie o SECRET válido " +
+    "(ou o NEXT SECRET) e atualize <code>INTRA_CLIENT_SECRET</code> (ou <code>INTRA_CLIENT_SECRET_NEXT</code>) " +
+    "no GitHub; depois rode o deploy.",
+  alertaSecretRotacao:
+    "🔄 <b>O SECRET atual da Intra foi recusado, mas o NEXT funcionou</b>, então o login continua normal. " +
+    "Quando der: copie o valor de <code>INTRA_CLIENT_SECRET_NEXT</code> para <code>INTRA_CLIENT_SECRET</code> " +
+    "no GitHub e, quando a Intra mostrar um novo NEXT SECRET, coloque-o em <code>INTRA_CLIENT_SECRET_NEXT</code>.",
+  alertaIntraFora: (onde: string) =>
+    `🌩️ A Intra não respondeu em <b>${escapeHtml(onde)}</b> (fora do ar, lenta ou limitando). ` +
+    "Não é preciso fazer nada; se continuar por horas, confira status da 42.",
 } as const;
 
 const commandList = (list: CommandInfo[], suffix = ""): string =>

@@ -7,6 +7,7 @@ export interface Env {
   TELEGRAM_WEBHOOK_SECRET: string;
   INTRA_CLIENT_ID: string;
   INTRA_CLIENT_SECRET: string;
+  INTRA_CLIENT_SECRET_NEXT?: string;
   PUBLIC_BASE_URL: string;
   PROTECTED_CHAT_IDS: string;
   ADMIN_CHAT_ID: string;
@@ -58,6 +59,10 @@ const schema = z.object({
     .regex(/^[A-Za-z0-9_-]{16,256}$/, "use 16-256 caracteres [A-Za-z0-9_-]"),
   INTRA_CLIENT_ID: z.string().min(1),
   INTRA_CLIENT_SECRET: z.string().min(1),
+  INTRA_CLIENT_SECRET_NEXT: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : null)),
   PUBLIC_BASE_URL: z
     .url()
     .refine((u) => u.startsWith("https://") || u.startsWith("http://localhost"), "use https")
@@ -88,6 +93,8 @@ export interface Config {
   webhookSecret: string;
   intraClientId: string;
   intraClientSecret: string;
+  /** SECRET seguinte do app da Intra (rotação); opcional. */
+  intraClientSecretNext: string | null;
   publicBaseUrl: string;
   protectedChatIds: number[];
   adminChatId: number;
@@ -121,6 +128,7 @@ export function parseConfig(env: Partial<Record<keyof Env, unknown>>): Config {
     webhookSecret: e.TELEGRAM_WEBHOOK_SECRET,
     intraClientId: e.INTRA_CLIENT_ID,
     intraClientSecret: e.INTRA_CLIENT_SECRET,
+    intraClientSecretNext: e.INTRA_CLIENT_SECRET_NEXT,
     publicBaseUrl: e.PUBLIC_BASE_URL,
     protectedChatIds: e.PROTECTED_CHAT_IDS,
     adminChatId: e.ADMIN_CHAT_ID,

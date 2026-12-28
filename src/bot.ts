@@ -13,7 +13,8 @@ import { registerHelp } from "./handlers/help";
 import { registerJoinRequest } from "./handlers/joinRequest";
 import { registerProtection } from "./handlers/protection";
 import type { Services } from "./services/context";
-import { reportError } from "./services/telegram";
+import { msg } from "./messages";
+import { alertAdmins, reportError } from "./services/telegram";
 
 export interface AppOptions {
   config: Config;
@@ -41,6 +42,7 @@ export function createApp(opts: AppOptions): App {
       baseUrl: config.intraApiBaseUrl,
       clientId: config.intraClientId,
       clientSecret: config.intraClientSecret,
+      nextClientSecret: config.intraClientSecretNext,
       redirectUri: redirectUri(config.publicBaseUrl),
     });
 
@@ -52,6 +54,11 @@ export function createApp(opts: AppOptions): App {
     now: opts.now ?? (() => new Date()),
     botUsername: () => (bot.isInited() ? bot.botInfo.username : "FlavinhoBot"),
   };
+
+  intra.onSecretFallback = () =>
+    void alertAdmins(services, "intra_secret_rotation", msg.alertaSecretRotacao).catch(
+      () => undefined,
+    );
 
   registerChatMember(bot, services); // primeiro: só observa e chama next()
   registerJoinRequest(bot, services);

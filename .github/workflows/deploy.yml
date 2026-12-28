@@ -36,6 +36,7 @@ jobs:
       TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
       INTRA_CLIENT_ID: ${{ secrets.INTRA_CLIENT_ID }}
       INTRA_CLIENT_SECRET: ${{ secrets.INTRA_CLIENT_SECRET }}
+      INTRA_CLIENT_SECRET_NEXT: ${{ secrets.INTRA_CLIENT_SECRET_NEXT }}
     steps:
       - name: Conferir configuração
         id: cfg
@@ -90,11 +91,13 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           preCommands: wrangler d1 migrations apply flavinhobot --remote
           command: deploy${{ steps.vars.outputs.args }}
+          # INTRA_CLIENT_SECRET_NEXT é opcional: só entra na lista se existir no GitHub.
           secrets: |
             TELEGRAM_BOT_TOKEN
             TELEGRAM_WEBHOOK_SECRET
             INTRA_CLIENT_ID
             INTRA_CLIENT_SECRET
+            ${{ secrets.INTRA_CLIENT_SECRET_NEXT != '' && 'INTRA_CLIENT_SECRET_NEXT' || '' }}
 
       - name: Smoke test (/health)
         if: steps.cfg.outputs.ready == 'true'

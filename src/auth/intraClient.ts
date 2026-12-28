@@ -9,9 +9,31 @@ export class IntraError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Código de erro OAuth devolvido pela Intra, ex.: "invalid_client", "invalid_grant". */
+    readonly oauthError?: string,
   ) {
     super(`${message} [HTTP ${status}]`);
   }
+}
+
+/**
+ * Tipo do problema, para cada um ter uma reação:
+ * - secret: a Intra recusou o SECRET do app (expirado/errado) → admins precisam agir
+ * - code: o `code` do login venceu ou já foi usado → a pessoa só tenta de novo
+ * - unavailable: Intra fora do ar, lenta ou limitando (5xx, 429, rede)
+ * - other: qualquer outra coisa
+ */
+export type IntraFailure = "secret" | "code" | "unavailable" | "other";
+
+export function classifyIntraError(err: unknown): IntraFailure {
+  if (err instanceof IntraError) {
+    if (err.oauthError === "invalid_client") return "secret";
+    if (err.oauthError === "invalid_grant") return "code";
+    if (err.status === 429 || err.status >= 500) return "unavailable";
+    return "other";
+  }
+  // fetch lança TypeError em falha de rede/DNS/timeout
+  return err instanceof TypeError ? "unavailable" : "other";
 }
 
 export type IntraLocation =
@@ -24,6 +46,8 @@ export interface IntraClientOptions {
   baseUrl: string;
   clientId: string;
   clientSecret: string;
+  /** SECRET seguinte (a Intra rotaciona); usado se o atual for recusado. */
+  nextClientSecret?: string | null;
   redirectUri: string;
   minIntervalMs?: number;
   maxRetries?: number;
@@ -47,8 +71,16 @@ export class IntraClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly minIntervalMs: number;
   readonly maxRetries: number;
+  private readonly secrets: string[];
+  /** Índice do SECRET que funcionou por último (começa pelo atual). */
+  private secretIndex = 0;
+  /** Chamado quando o SECRET atual foi recusado e o seguinte funcionou. */
+  onSecretFallback?: () => void;
 
   constructor(private readonly opts: IntraClientOptions) {
+    this.secrets = [opts.clientSecret, opts.nextClientSecret].filter(
+      (x): x is string => typeof x === "string" && x.length > 0,
+    );
     this.fetchFn = opts.fetchFn ?? ((input, init) => fetch(input, init));
     this.sleep = opts.sleep ?? defaultSleep;
     this.minIntervalMs = opts.minIntervalMs ?? 600;
@@ -122,11 +154,34 @@ export class IntraClient {
     return res.access_token;
   }
 
+  /**
+   * Pede um token com o SECRET em uso; se a Intra disser invalid_client e houver outro SECRET
+   * (rotação), tenta o outro e passa a usá-lo. Recusar o cliente não consome o `code`.
+   */
   private async token(params: Record<string, string>): Promise<TokenResponse> {
+    let lastError: unknown;
+    for (let i = 0; i < this.secrets.length; i++) {
+      const index = (this.secretIndex + i) % this.secrets.length;
+      try {
+        const res = await this.tokenWith(params, this.secrets[index]!);
+        if (index !== this.secretIndex) {
+          this.secretIndex = index;
+          if (index !== 0) this.onSecretFallback?.();
+        }
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (classifyIntraError(err) !== "secret") throw err;
+      }
+    }
+    throw lastError;
+  }
+
+  private async tokenWith(params: Record<string, string>, secret: string): Promise<TokenResponse> {
     const body = new URLSearchParams({
       ...params,
       client_id: this.opts.clientId,
-      client_secret: this.opts.clientSecret,
+      client_secret: secret,
     });
     const res = await this.send(`${this.opts.baseUrl}/oauth/token`, {
       method: "POST",
@@ -136,12 +191,16 @@ export class IntraClient {
     if (!res.ok) {
       // Só o código de erro OAuth (ex.: invalid_client = SECRET expirado/errado,
       // invalid_grant = code vencido ou redirect_uri diferente). Nunca o corpo inteiro.
-      const oauthError = await res
+      const raw = await res
         .json()
         .then((b) => (b as { error?: unknown }).error)
         .catch(() => undefined);
-      const code = typeof oauthError === "string" ? `: ${oauthError.slice(0, 40)}` : "";
-      throw new IntraError(`POST /oauth/token falhou (${params.grant_type}${code})`, res.status);
+      const oauthError = typeof raw === "string" ? raw.slice(0, 40) : undefined;
+      throw new IntraError(
+        `POST /oauth/token falhou (${params.grant_type}${oauthError ? `: ${oauthError}` : ""})`,
+        res.status,
+        oauthError,
+      );
     }
     const json = (await res.json()) as Partial<TokenResponse>;
     if (typeof json.access_token !== "string") throw new IntraError("token ausente", res.status);

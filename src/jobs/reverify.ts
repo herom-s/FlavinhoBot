@@ -15,7 +15,14 @@ import {
   protectedChatIds,
   type Services,
 } from "../services/context";
-import { notifyAdmins, removeFromChats, safeDecline, sendDm } from "../services/telegram";
+import {
+  alertAdmins,
+  notifyAdmins,
+  removeFromChats,
+  safeDecline,
+  sendDm,
+} from "../services/telegram";
+import { classifyIntraError } from "../auth/intraClient";
 
 const AUDIT_RETENTION_DAYS = 90;
 const DAY = 86_400_000;
@@ -143,6 +150,11 @@ export async function runDailyJobs(s: Services, subrequestBudget = 45): Promise<
       }
     } catch (err) {
       log.warn("reverify_failed", { tg: hashId(member.telegramId), error: errorMessage(err) });
+      const kind = classifyIntraError(err);
+      if (kind === "secret") await alertAdmins(s, "intra_secret", msg.alertaSecret);
+      else if (kind === "unavailable") {
+        await alertAdmins(s, "intra_down", msg.alertaIntraFora("revalidação diária"));
+      }
       // Para no primeiro erro da API (ex.: 429 persistente) para não queimar o limite da Intra.
       break;
     } finally {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntraUser } from "../src/domain/eligibility";
 import { resetUserRateLimit } from "../src/handlers/commands.user";
 import { resetHelpRateLimit } from "../src/handlers/help";
+import { resetAlertThrottle } from "../src/services/telegram";
 import { resetAuthRateLimits } from "../src/http/authRoutes";
 import { runDailyJobs } from "../src/jobs/reverify";
 import blackhole from "./fixtures/blackhole.json";
@@ -33,6 +34,7 @@ beforeEach(() => {
   resetAuthRateLimits();
   resetHelpRateLimit();
   resetUserRateLimit();
+  resetAlertThrottle();
   logs = [];
   for (const m of ["log", "warn", "error"] as const) {
     vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logs.push(a.join(" ")));
@@ -225,21 +227,83 @@ describe("entrada via join request", () => {
   });
 });
 
-describe("erro na troca do code", () => {
-  it("o alerta aos admins diz o status HTTP e o erro OAuth (ex.: SECRET expirado)", async () => {
-    const h = new Harness();
+describe("erros da Intra no login", () => {
+  async function loginAttempt(h: Harness) {
     h.me = clone(cadete);
     await h.update(joinRequestUpdate(USER, CHAT_A));
     const state = stateFromCall(h.callsOf("sendMessage").at(-1));
-    h.intraQueue.push(
-      new Response(JSON.stringify({ error: "invalid_client", error_description: "x" }), {
-        status: 401,
-      }),
-    );
-    const res = await h.request(`${BASE_URL}/auth/callback?code=abc&state=${state}`);
+    return h.request(`${BASE_URL}/auth/callback?code=abc&state=${state}`);
+  }
+  const adminAlerts = (h: Harness) =>
+    h
+      .callsOf("sendMessage")
+      .filter((c) => c.payload.chat_id === ADMIN_CHAT)
+      .map((c) => String(c.payload.text));
+
+  it("SECRET recusado e sem NEXT: alerta específico para os admins", async () => {
+    const h = new Harness();
+    h.validSecrets.clear();
+    const res = await loginAttempt(h);
     expect(res.status).toBe(502);
-    const alert = h.callsOf("sendMessage").find((c) => c.payload.chat_id === ADMIN_CHAT);
-    expect(String(alert?.payload.text)).toContain("authorization_code: invalid_client) [HTTP 401]");
+    expect(adminAlerts(h).join("\n")).toContain("A Intra recusou o SECRET do app");
+  });
+
+  it("SECRET atual recusado, NEXT aceito: login funciona, avisa a rotação e passa a usar o NEXT", async () => {
+    const h = new Harness({ INTRA_CLIENT_SECRET_NEXT: "secret-novo" });
+    h.validSecrets.clear();
+    h.validSecrets.add("secret-novo");
+    const res = await loginAttempt(h);
+    expect(res.status).toBe(200);
+    expect(await h.repo.getMember(USER)).not.toBeNull();
+    expect(h.tokenSecrets).toEqual(["intra-client-secret", "secret-novo"]);
+    expect(adminAlerts(h).join("\n")).toContain("o NEXT funcionou");
+
+    h.tokenSecrets.length = 0;
+    await runDailyJobs(h.app.services); // token de app: já começa pelo NEXT
+    await h.repo.upsertMember({
+      ...(await h.repo.getMember(USER))!,
+      lastCheckedAt: "2026-01-01T00:00:00.000Z",
+    });
+    h.intraUsers.set(100001, clone(cadete));
+    await runDailyJobs(h.app.services);
+    expect(h.tokenSecrets[0]).toBe("secret-novo");
+  });
+
+  it("code vencido (invalid_grant): a pessoa tenta de novo e os admins não são incomodados", async () => {
+    const h = new Harness();
+    h.intraQueue.push(new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }));
+    const res = await loginAttempt(h);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("demorou demais");
+    expect(adminAlerts(h)).toHaveLength(0);
+  });
+
+  it("Intra fora do ar: página explica e admins recebem um aviso", async () => {
+    const h = new Harness();
+    for (let i = 0; i < 4; i++) h.intraQueue.push(new Response("bad gateway", { status: 502 }));
+    const res = await loginAttempt(h);
+    expect(res.status).toBe(503);
+    expect(await res.text()).toContain("fora do ar");
+    expect(adminAlerts(h).join("\n")).toContain("A Intra não respondeu em <b>login</b>");
+  });
+
+  it("a revalidação diária também avisa quando o SECRET é recusado", async () => {
+    const h = new Harness();
+    await h.repo.upsertMember({
+      telegramId: USER,
+      telegramUsername: null,
+      intraId: 100001,
+      intraLogin: "cadete",
+      status: "cadete_ativo",
+      campusId: 20,
+      verifiedAt: "2026-01-01T00:00:00.000Z",
+      lastCheckedAt: "2026-01-01T00:00:00.000Z",
+      consentAt: "2026-01-01T00:00:00.000Z",
+      revokedReason: null,
+    });
+    h.validSecrets.clear();
+    await runDailyJobs(h.app.services);
+    expect(adminAlerts(h).join("\n")).toContain("A Intra recusou o SECRET do app");
   });
 });
 

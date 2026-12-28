@@ -59,6 +59,9 @@ export class Harness {
   me: IntraUser | null = null;
   /** Usuários retornados por GET /v2/users/:id. */
   readonly intraUsers = new Map<number, IntraUser>();
+  /** SECRETs que a Intra falsa aceita, e quais foram usados em cada POST /oauth/token. */
+  readonly validSecrets = new Set<string>();
+  readonly tokenSecrets: string[] = [];
   /** Sessões de login no campus por login (GET /v2/users/:login/locations), mais recente primeiro. */
   readonly intraLocations = new Map<string, unknown[]>();
   /** Respostas forçadas para a Intra (ex.: 429), consumidas em ordem. */
@@ -72,10 +75,12 @@ export class Harness {
 
   constructor(envOverrides: Partial<Record<keyof Env, string>> = {}) {
     this.config = parseConfig({ ...baseEnv, ...envOverrides });
+    this.validSecrets.add(this.config.intraClientSecret);
     const intra = new IntraClient({
       baseUrl: this.config.intraApiBaseUrl,
       clientId: this.config.intraClientId,
       clientSecret: this.config.intraClientSecret,
+      nextClientSecret: this.config.intraClientSecretNext,
       redirectUri: `${BASE_URL}/auth/callback`,
       minIntervalMs: 0,
       sleep: async (ms) => void this.sleeps.push(ms),
@@ -109,7 +114,11 @@ export class Harness {
       });
     const path = new URL(url).pathname;
     if (path === "/oauth/token") {
-      const isApp = String(init?.body ?? "").includes("grant_type=client_credentials");
+      const body = new URLSearchParams(String(init?.body ?? ""));
+      const secret = body.get("client_secret") ?? "";
+      this.tokenSecrets.push(secret);
+      if (!this.validSecrets.has(secret)) return json({ error: "invalid_client" }, 401);
+      const isApp = body.get("grant_type") === "client_credentials";
       return json({ access_token: isApp ? APP_TOKEN : USER_TOKEN, expires_in: 7200 });
     }
     if (path === "/v2/me") return this.me ? json(this.me) : json({}, 401);

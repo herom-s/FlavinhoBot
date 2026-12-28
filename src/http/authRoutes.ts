@@ -8,7 +8,8 @@ import { msg } from "../messages";
 import { RateLimiter } from "../rateLimit";
 import { completeVerification, usefulLinks } from "../services/access";
 import type { Services } from "../services/context";
-import { reportError } from "../services/telegram";
+import { alertAdmins, reportError } from "../services/telegram";
+import { classifyIntraError } from "../auth/intraClient";
 import { button, page, paragraph } from "./html";
 
 const ipLimiter = new RateLimiter(30, 60_000);
@@ -102,8 +103,21 @@ export async function handleAuthCallback(
       403,
     );
   } catch (err) {
-    log.error("auth_callback_failed", { error: errorMessage(err) });
-    waitUntil(reportError(s, "auth_callback", err));
-    return page(msg.paginaErroTitulo, paragraph(msg.paginaErro), 502);
+    const kind = classifyIntraError(err);
+    log.error("auth_callback_failed", { kind, error: errorMessage(err) });
+    switch (kind) {
+      case "code":
+        // Problema só desse login (code vencido ou reusado): não é alerta para os admins.
+        return page(msg.paginaExpiradaTitulo, paragraph(msg.paginaCodigoVencido), 400);
+      case "secret":
+        waitUntil(alertAdmins(s, "intra_secret", msg.alertaSecret));
+        return page(msg.paginaErroTitulo, paragraph(msg.paginaErro), 502);
+      case "unavailable":
+        waitUntil(alertAdmins(s, "intra_down", msg.alertaIntraFora("login")));
+        return page(msg.paginaIntraForaTitulo, paragraph(msg.paginaIntraFora), 503);
+      case "other":
+        waitUntil(reportError(s, "auth_callback", err));
+        return page(msg.paginaErroTitulo, paragraph(msg.paginaErro), 502);
+    }
   }
 }

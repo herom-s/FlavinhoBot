@@ -79,6 +79,17 @@ export async function notifyAdmins(s: Services, text: string): Promise<void> {
 const lastErrorReport = new Map<string, number>();
 const ERROR_THROTTLE_MS = 10 * 60 * 1000;
 
+/** Só para testes: o throttle é por isolate e seria compartilhado entre casos de teste. */
+export const resetAlertThrottle = (): void => lastErrorReport.clear();
+
+/** Alerta aos admins com texto próprio, no máximo 1x a cada 10 min por chave. */
+export async function alertAdmins(s: Services, key: string, text: string): Promise<void> {
+  const now = Date.now();
+  if ((lastErrorReport.get(key) ?? 0) + ERROR_THROTTLE_MS > now) return;
+  lastErrorReport.set(key, now);
+  await notifyAdmins(s, text);
+}
+
 /** Avisa os admins sobre erro inesperado, no máximo 1x a cada 10 min por origem. */
 export async function reportError(s: Services, where: string, err: unknown): Promise<void> {
   const message = errorMessage(err);

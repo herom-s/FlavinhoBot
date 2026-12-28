@@ -78,14 +78,15 @@ Dentro do environment `production`, cadastre:
 
 **Secrets** (Environment secrets)
 
-| Nome                      | Valor                                                 |
-| ------------------------- | ----------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`    | token do passo 2.3                                    |
-| `CLOUDFLARE_ACCOUNT_ID`   | account ID do passo 2.3                               |
-| `TELEGRAM_BOT_TOKEN`      | token do BotFather                                    |
-| `TELEGRAM_WEBHOOK_SECRET` | uma string aleatória. Gere com `openssl rand -hex 32` |
-| `INTRA_CLIENT_ID`         | UID do app da Intra                                   |
-| `INTRA_CLIENT_SECRET`     | SECRET do app da Intra                                |
+| Nome                       | Valor                                                        |
+| -------------------------- | ------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`     | token do passo 2.3                                           |
+| `CLOUDFLARE_ACCOUNT_ID`    | account ID do passo 2.3                                      |
+| `TELEGRAM_BOT_TOKEN`       | token do BotFather                                           |
+| `TELEGRAM_WEBHOOK_SECRET`  | uma string aleatória. Gere com `openssl rand -hex 32`        |
+| `INTRA_CLIENT_ID`          | UID do app da Intra                                          |
+| `INTRA_CLIENT_SECRET`      | SECRET do app da Intra                                       |
+| `INTRA_CLIENT_SECRET_NEXT` | opcional: o NEXT SECRET do app, para a rotação (veja abaixo) |
 
 **Variables** (Environment variables)
 
@@ -262,6 +263,21 @@ O `.env` está no `.gitignore`. Não commite, e não commite o `wrangler.toml` c
 2. Divulgue o link `t.me/FlavinhoBot?start=entrar`, com a frase "a entrada é validada pela Intra, leva 30 segundos".
 3. Acompanhe `/stats` e `/pendentes` e use `/allow` para destravar casos especiais.
 
+## Rotação do SECRET da Intra
+
+A Intra troca o SECRET do app de tempos em tempos. Na página do app aparecem as duas datas: quando o **NEXT SECRET** é gerado e até quando o SECRET atual vale. Se o bot ficar com um SECRET vencido, ninguém consegue logar.
+
+O bot aceita dois SECRETs ao mesmo tempo:
+
+1. Assim que o NEXT SECRET aparecer na página do app, salve-o no GitHub como `INTRA_CLIENT_SECRET_NEXT` e rode o deploy.
+2. Quando o SECRET atual vencer, o bot passa sozinho para o NEXT e avisa no chat de admins.
+3. Depois desse aviso, copie o mesmo valor para `INTRA_CLIENT_SECRET` e, na próxima rotação, repita o passo 1.
+
+```bash
+gh secret set INTRA_CLIENT_SECRET_NEXT --env production --repo herom-s/FlavinhoBot
+gh workflow run Deploy --repo herom-s/FlavinhoBot
+```
+
 ## Problemas comuns
 
 **O deploy falhou em "Conferir configuração".** O log lista exatamente quais secrets ou variáveis faltam no environment `production`.
@@ -271,6 +287,13 @@ O `.env` está no `.gitignore`. Não commite, e não commite o `wrangler.toml` c
 **O bot não responde a nada.** Rode o workflow de deploy de novo: o último passo registra o webhook e imprime o `getWebhookInfo`. Um `last_error_message` com 401 indica secret do webhook diferente entre o Telegram e o Worker.
 
 **`/health` responde 500.** Alguma variável está faltando ou inválida. Veja os logs com `bunx wrangler tail` ou no painel da Cloudflare.
+
+**Alertas da Intra no chat de admins.** O bot separa os casos:
+
+- 🔑 "A Intra recusou o SECRET do app": SECRET vencido ou errado. Veja "Rotação do SECRET da Intra".
+- 🔄 "O SECRET atual foi recusado, mas o NEXT funcionou": tudo funciona; só promova o NEXT para `INTRA_CLIENT_SECRET`.
+- 🌩️ "A Intra não respondeu": instabilidade da 42. Não é preciso fazer nada.
+- Login com o `code` vencido (a pessoa demorou ou recarregou a página) não gera alerta: a pessoa vê uma página pedindo para tentar de novo.
 
 **A Intra mostra "redirect_uri is invalid".** O Redirect URI do app precisa ser exatamente `PUBLIC_BASE_URL/auth/callback`, sem barra no final.
 
