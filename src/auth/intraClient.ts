@@ -10,7 +10,7 @@ export class IntraError extends Error {
     message: string,
     readonly status: number,
   ) {
-    super(message);
+    super(`${message} [HTTP ${status}]`);
   }
 }
 
@@ -133,8 +133,16 @@ export class IntraClient {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
-    if (!res.ok)
-      throw new IntraError(`POST /oauth/token falhou (${params.grant_type})`, res.status);
+    if (!res.ok) {
+      // Só o código de erro OAuth (ex.: invalid_client = SECRET expirado/errado,
+      // invalid_grant = code vencido ou redirect_uri diferente). Nunca o corpo inteiro.
+      const oauthError = await res
+        .json()
+        .then((b) => (b as { error?: unknown }).error)
+        .catch(() => undefined);
+      const code = typeof oauthError === "string" ? `: ${oauthError.slice(0, 40)}` : "";
+      throw new IntraError(`POST /oauth/token falhou (${params.grant_type}${code})`, res.status);
+    }
     const json = (await res.json()) as Partial<TokenResponse>;
     if (typeof json.access_token !== "string") throw new IntraError("token ausente", res.status);
     return json as TokenResponse;

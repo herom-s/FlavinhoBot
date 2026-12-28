@@ -225,6 +225,24 @@ describe("entrada via join request", () => {
   });
 });
 
+describe("erro na troca do code", () => {
+  it("o alerta aos admins diz o status HTTP e o erro OAuth (ex.: SECRET expirado)", async () => {
+    const h = new Harness();
+    h.me = clone(cadete);
+    await h.update(joinRequestUpdate(USER, CHAT_A));
+    const state = stateFromCall(h.callsOf("sendMessage").at(-1));
+    h.intraQueue.push(
+      new Response(JSON.stringify({ error: "invalid_client", error_description: "x" }), {
+        status: 401,
+      }),
+    );
+    const res = await h.request(`${BASE_URL}/auth/callback?code=abc&state=${state}`);
+    expect(res.status).toBe(502);
+    const alert = h.callsOf("sendMessage").find((c) => c.payload.chat_id === ADMIN_CHAT);
+    expect(String(alert?.payload.text)).toContain("authorization_code: invalid_client) [HTTP 401]");
+  });
+});
+
 describe("fluxo /start", () => {
   it("verifica e depois gera convites de uso único para todos os chats", async () => {
     const h = new Harness();
