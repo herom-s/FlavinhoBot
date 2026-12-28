@@ -48,7 +48,11 @@ jobs:
         env:
           POC_TOKEN: ${{ secrets.POC_TOKEN }}
 
+      # Um workers.dev novo leva alguns segundos para responder.
       - name: Health
         run: |
-          sleep 5
-          curl -fsS https://flavinhobot-whatsapp.heromapp1.workers.dev/health
+          for i in 1 2 3 4 5 6; do
+            curl -fsS https://flavinhobot-whatsapp.heromapp1.workers.dev/health && exit 0
+            echo "Tentativa $i falhou, esperando..."; sleep 10
+          done
+          exit 1
