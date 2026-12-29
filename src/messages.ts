@@ -303,7 +303,7 @@ export const motivoAdmin: Record<DenyReason, string> = {
   cursus_nao_iniciado: "42cursus não iniciado",
   blackhole: "blackhole",
   cursus_encerrado: "cursus encerrado",
-  conta_inativa: "conta inativa",
+  conta_inativa: "conta inativa (possível ban)",
   denylist: "denylist",
   conta_compartilhada: "Intra já ligada a outro Telegram",
   conta_nao_encontrada: "conta não encontrada na Intra",
