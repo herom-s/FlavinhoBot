@@ -1,10 +1,14 @@
-name: Deploy WhatsApp (PoC)
+name: WhatsApp (PoC)
 
+# Só manual: a prova de conceito está pausada e fora da Cloudflare.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["whatsapp/**", ".github/workflows/deploy-whatsapp.yml"]
+    inputs:
+      action:
+        description: Publicar ou remover o worker (remover apaga também a sessão pareada)
+        type: choice
+        options: [deploy, remover]
+        required: true
 
 permissions:
   contents: read
@@ -15,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy do worker do WhatsApp
+    name: Worker do WhatsApp (${{ inputs.action }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -37,6 +41,7 @@ jobs:
         run: bunx tsc -p tsconfig.json
 
       - name: Deploy
+        if: inputs.action == 'deploy'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -50,9 +55,17 @@ jobs:
 
       # Um workers.dev novo leva alguns segundos para responder.
       - name: Health
+        if: inputs.action == 'deploy'
         run: |
           for i in 1 2 3 4 5 6; do
             curl -fsS https://flavinhobot-whatsapp.heromapp1.workers.dev/health && exit 0
             echo "Tentativa $i falhou, esperando..."; sleep 10
           done
           exit 1
+
+      - name: Remover da Cloudflare
+        if: inputs.action == 'remover'
+        run: bunx wrangler delete
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
