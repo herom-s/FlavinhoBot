@@ -11,6 +11,7 @@ import { registerUserCommands } from "./handlers/commands.user";
 import { registerChatMember } from "./handlers/chatMember";
 import { registerHelp } from "./handlers/help";
 import { registerJoinRequest } from "./handlers/joinRequest";
+import { registerLink } from "./handlers/link";
 import { registerProtection } from "./handlers/protection";
 import type { Services } from "./services/context";
 import { msg } from "./messages";
@@ -66,6 +67,7 @@ export function createApp(opts: AppOptions): App {
   registerHelp(bot, services);
   registerProtection(bot, services);
   registerAdmins(bot, services);
+  registerLink(bot, services);
   registerAdminCommands(bot, services);
   registerUserCommands(bot, services);
 

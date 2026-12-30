@@ -33,6 +33,12 @@ export const ADMIN_COMMANDS: CommandInfo[] = [
   { command: "deny", description: "Bloqueia e remove dos grupos", usage: "<login> <motivo>" },
   { command: "reverificar", description: "Revalida agora na Intra", usage: "<login>" },
   {
+    command: "vincular",
+    description:
+      "Dá o cordão a quem a Intra não deixa logar (confirme antes que o login é da pessoa)",
+    usage: "<login> <responder | id | @user>",
+  },
+  {
     command: "intra",
     description: "Mostra o que a Intra diz de um login e a decisão do bot",
     usage: "<login>",

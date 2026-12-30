@@ -57,6 +57,7 @@ export interface AuditEntry {
 
 export type AuditEvent =
   | "verified"
+  | "linked"
   | "denied"
   | "approved"
   | "declined"

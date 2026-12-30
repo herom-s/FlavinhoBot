@@ -4,10 +4,11 @@
 import { InlineKeyboard } from "grammy";
 import links from "../../config/links.json";
 import { authStartUrl, createState } from "../auth/oauth";
-import type { ChatInfo, MemberRecord, OAuthStateRecord } from "../db/repository";
+import type { ChatInfo, OAuthStateRecord } from "../db/repository";
 import {
   decidirAcesso,
   membroVerificado,
+  type AllowReason,
   type DenyReason,
   type EligibilityResult,
   type IntraUser,
@@ -132,19 +133,7 @@ export async function completeVerification(
     };
   }
 
-  const member: MemberRecord = {
-    telegramId,
-    telegramUsername: state.telegramUsername,
-    intraId: user.id,
-    intraLogin: user.login,
-    status: result.motivo,
-    campusId: pickCampus(user, s.config.allowedCampusIds),
-    verifiedAt: nowIso,
-    lastCheckedAt: nowIso,
-    consentAt: nowIso,
-    revokedReason: null,
-  };
-  await s.repo.upsertMember(member);
+  await saveMember(s, telegramId, state.telegramUsername, user, result.motivo);
   await s.repo.audit(
     "verified",
     { telegramId, intraLogin: user.login, detail: result.motivo },
@@ -155,27 +144,108 @@ export async function completeVerification(
   return {
     result,
     telegramWork: async () => {
-      await sendDm(s.api, telegramId, msg.aprovado(user.login), {
-        reply_markup: linksKeyboard(true),
-      });
-      await recordMemberships(
-        s,
-        telegramId,
-        state.telegramUsername,
-        protectedIds.filter((id) => !pending.has(id)),
-      );
-      for (const chatId of pending) {
-        if (await safeApprove(s.api, chatId, telegramId)) {
-          await s.repo.audit(
-            "approved",
-            { telegramId, intraLogin: user.login, detail: String(chatId) },
-            s.now().toISOString(),
-          );
-        }
-        await s.repo.deleteJoinRequest(telegramId, chatId);
-      }
+      await welcome(s, telegramId, state.telegramUsername, user.login, [...pending]);
     },
   };
+}
+
+async function saveMember(
+  s: Services,
+  telegramId: number,
+  telegramUsername: string | null,
+  user: IntraUser,
+  status: AllowReason,
+): Promise<void> {
+  const nowIso = s.now().toISOString();
+  await s.repo.upsertMember({
+    telegramId,
+    telegramUsername,
+    intraId: user.id,
+    intraLogin: user.login,
+    status,
+    campusId: pickCampus(user, s.config.allowedCampusIds),
+    verifiedAt: nowIso,
+    lastCheckedAt: nowIso,
+    consentAt: nowIso,
+    revokedReason: null,
+  });
+}
+
+/** DM de aprovação com os links e aprovação dos pedidos pendentes. Retorna se a DM chegou. */
+async function welcome(
+  s: Services,
+  telegramId: number,
+  username: string | null,
+  login: string,
+  pending: number[],
+  extraText = "",
+): Promise<boolean> {
+  const sent = await sendDm(s.api, telegramId, msg.aprovado(login) + extraText, {
+    reply_markup: linksKeyboard(true),
+  });
+  const others = (await protectedChatIds(s)).filter((id) => !pending.includes(id));
+  await recordMemberships(s, telegramId, username, others);
+  for (const chatId of pending) {
+    if (await safeApprove(s.api, chatId, telegramId)) {
+      await s.repo.audit(
+        "approved",
+        { telegramId, intraLogin: login, detail: String(chatId) },
+        s.now().toISOString(),
+      );
+    }
+    await s.repo.deleteJoinRequest(telegramId, chatId);
+  }
+  return sent;
+}
+
+export type LinkOutcome =
+  | { kind: "linked"; dmSent: boolean }
+  | { kind: "denied"; motivo: DenyReason }
+  /** Este Telegram já está ligado a outro login. */
+  | { kind: "telegram_taken"; login: string };
+
+/**
+ * Liga um Telegram a um login sem o OAuth (/vincular), para quem a Intra não deixa logar, como em
+ * freeze. Quem garante a identidade é o admin, que fica no audit_log; as regras valem igual.
+ */
+export async function linkMember(
+  s: Services,
+  target: { id: number; username: string | null },
+  user: IntraUser,
+  adminId: number,
+): Promise<LinkOutcome> {
+  const [override, current, owner] = await Promise.all([
+    s.repo.getOverride(user.login),
+    s.repo.getMember(target.id),
+    s.repo.getMemberByIntraId(user.id),
+  ]);
+  const cfg = eligibilityConfig(s.config);
+  const result = decidirAcesso(user, override?.type ?? null, s.now(), cfg);
+  if (result.status === "NEGAR") return { kind: "denied", motivo: result.motivo };
+  if (owner && owner.telegramId !== target.id) {
+    return { kind: "denied", motivo: "conta_compartilhada" };
+  }
+  if (current && current.intraId !== user.id) {
+    return { kind: "telegram_taken", login: current.intraLogin };
+  }
+
+  const username = target.username ?? current?.telegramUsername ?? null;
+  await saveMember(s, target.id, username, user, result.motivo);
+  await s.repo.audit(
+    "linked",
+    { telegramId: target.id, intraLogin: user.login, detail: `admin ${adminId}` },
+    s.now().toISOString(),
+  );
+  const pending = (await s.repo.listJoinRequestsForUser(target.id)).map((r) => r.chatId);
+  const dmSent = await welcome(
+    s,
+    target.id,
+    username,
+    user.login,
+    pending,
+    `\n\n${msg.vinculadoAviso}`,
+  );
+  return { kind: "linked", dmSent };
 }
 
 /**

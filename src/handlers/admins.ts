@@ -40,25 +40,37 @@ export async function setAdmin(
   return makeAdmin ? msg.adminAdicionado(who, userId, byName) : msg.adminRemovido(who, byName);
 }
 
-/** Descobre de quem se trata: resposta a uma mensagem, telegram_id ou @username. */
-async function resolveTarget(
-  s: Services,
-  ctx: Context,
-): Promise<{ id: number; label: string | null } | null> {
-  const replied = ctx.message?.reply_to_message?.from;
-  if (replied && !replied.is_bot) {
-    return {
-      id: replied.id,
-      label: replied.username ? `@${replied.username}` : replied.first_name,
-    };
-  }
-  const arg = (typeof ctx.match === "string" ? ctx.match : "").trim().split(/\s+/)[0] ?? "";
-  if (/^\d+$/.test(arg)) return { id: Number(arg), label: null };
+interface Target {
+  id: number;
+  username: string | null;
+  label: string | null;
+}
+
+/**
+ * Autor da mensagem respondida. Num grupo com tópicos, toda mensagem "responde" à criação do
+ * tópico; isso não conta, senão o alvo seria quem criou o tópico.
+ */
+export function repliedTarget(ctx: Context): Target | null {
+  const replied = ctx.message?.reply_to_message;
+  if (!replied?.from || replied.from.is_bot || replied.forum_topic_created) return null;
+  const { id, username, first_name } = replied.from;
+  return { id, username: username ?? null, label: username ? `@${username}` : first_name };
+}
+
+/** Procura por telegram_id ou @username (o @ só de quem o bot já viu). */
+export async function findTarget(s: Services, arg: string): Promise<Target | null> {
+  if (/^\d+$/.test(arg)) return { id: Number(arg), username: null, label: null };
   if (arg.startsWith("@") && arg.length > 1) {
     const id = await s.repo.findTelegramIdByUsername(arg.slice(1));
-    return id ? { id, label: arg } : null;
+    return id ? { id, username: arg.slice(1), label: arg } : null;
   }
   return null;
+}
+
+/** Descobre de quem se trata: resposta a uma mensagem, telegram_id ou @username. */
+async function resolveTarget(s: Services, ctx: Context): Promise<Target | null> {
+  const arg = (typeof ctx.match === "string" ? ctx.match : "").trim().split(/\s+/)[0] ?? "";
+  return repliedTarget(ctx) ?? findTarget(s, arg);
 }
 
 export function registerAdmins(bot: Bot, s: Services): void {

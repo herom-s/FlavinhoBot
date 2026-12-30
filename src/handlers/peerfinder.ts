@@ -9,7 +9,7 @@ import type { Services } from "../services/context";
 
 /** Cada uso consulta a Intra; limite próprio para não gastar a cota da API da 42. */
 const limiter = new RateLimiter(6, 60_000);
-const LOGIN_RE = /^[a-z0-9_-]{1,32}$/i;
+export const LOGIN_RE = /^[a-z0-9_-]{1,32}$/i;
 
 export const resetPeerfinderLimit = (): void => limiter.clear();
 

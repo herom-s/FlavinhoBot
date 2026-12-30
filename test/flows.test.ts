@@ -833,6 +833,104 @@ describe("/intra", () => {
   });
 });
 
+describe("/vincular", () => {
+  const lastText = (h: Harness) => String(h.callsOf("sendMessage").at(-1)!.payload.text);
+  const setup = () => {
+    const h = new Harness();
+    const user = { ...clone(cadete), "active?": false }; // freeze com a conta inativa
+    h.intraUsers.set(user.id, user);
+    return { h, user };
+  };
+
+  it("dá o cordão sem OAuth, aprova o pedido pendente e registra o admin", async () => {
+    const { h, user } = setup();
+    await h.update(joinRequestUpdate(USER, CHAT_A));
+    await h.update(privateCommand(ADMIN_ID, `/vincular cadete ${USER}`));
+    expect(await h.repo.getMember(USER)).toMatchObject({
+      intraId: user.id,
+      status: "cadete_ativo",
+      revokedReason: null,
+    });
+    expect(h.callsOf("approveChatJoinRequest")[0]!.payload).toMatchObject({
+      chat_id: CHAT_A,
+      user_id: USER,
+    });
+    expect(await h.repo.countAuditSince("linked", "2026-01-01")).toBe(1);
+
+    await h.update(privateCommand(USER, "/start"));
+    expect(h.callsOf("createChatInviteLink")).toHaveLength(2);
+  });
+
+  it("aceita @ de quem o bot já viu e recupera quem foi removido", async () => {
+    const { h } = setup();
+    await h.repo.markSeen(USER, CHAT_A, "maria", h.clock.toISOString());
+    await h.update(privateCommand(ADMIN_ID, "/vincular cadete @maria"));
+    await h.repo.updateMemberCheck(USER, h.clock.toISOString(), null, "conta_inativa");
+    await h.update(privateCommand(ADMIN_ID, "/vincular cadete @maria"));
+    expect(await h.repo.getMember(USER)).toMatchObject({
+      telegramUsername: "maria",
+      revokedReason: null,
+    });
+  });
+
+  it("não vincula cursus encerrado, login de outro Telegram nem Telegram com outro login", async () => {
+    const { h } = setup();
+    h.intraUsers.set(100004, clone(blackhole));
+    await h.update(privateCommand(ADMIN_ID, `/vincular blackhole ${USER}`));
+    expect(await h.repo.getMember(USER)).toBeNull();
+
+    await h.update(privateCommand(ADMIN_ID, `/vincular cadete ${USER}`));
+    await h.update(privateCommand(ADMIN_ID, `/vincular cadete ${USER + 1}`));
+    expect(await h.repo.getMember(USER + 1)).toBeNull();
+
+    h.intraUsers.set(777, { ...clone(cadete), id: 777, login: "outro" });
+    await h.update(privateCommand(ADMIN_ID, `/vincular outro ${USER}`));
+    expect((await h.repo.getMember(USER))?.intraLogin).toBe("cadete");
+  });
+
+  it("num tópico, não confunde quem criou o tópico com a pessoa respondida", async () => {
+    const { h } = setup();
+    const cmd = privateCommand(ADMIN_ID, "/vincular cadete");
+    const reply = {
+      message_id: 3,
+      date: 0,
+      chat: cmd.message.chat,
+      from: { id: USER, is_bot: false, first_name: "Ana" },
+    };
+    const message = cmd.message as Record<string, unknown>;
+    message.reply_to_message = { ...reply, forum_topic_created: { name: "t", icon_color: 0 } };
+    await h.update(cmd);
+    expect(await h.repo.getMember(USER)).toBeNull();
+    message.reply_to_message = { ...reply, text: "oi" };
+    await h.update(cmd);
+    expect(await h.repo.getMember(USER)).not.toBeNull();
+  });
+
+  it("avisa o admin quando a DM não chega, e ignora quem não é admin", async () => {
+    const { h } = setup();
+    await h.update(privateCommand(USER, `/vincular cadete ${USER}`));
+    expect(await h.repo.getMember(USER)).toBeNull();
+    h.apiFailures.set("sendMessage", { error_code: 403, description: "Forbidden" });
+    await h.update(privateCommand(ADMIN_ID, `/vincular cadete ${USER}`));
+    expect(lastText(h)).toContain("Não consegui mandar DM");
+    expect(await h.repo.getMember(USER)).not.toBeNull();
+  });
+});
+
+describe("/reverificar", () => {
+  it("devolve o acesso a quem foi removido em freeze, sem novo login", async () => {
+    const h = new Harness({ AUTO_REMOVE: "true" });
+    const user = { ...clone(cadete), "active?": false };
+    h.intraUsers.set(user.id, user);
+    await h.update(privateCommand(ADMIN_ID, `/vincular cadete ${USER}`));
+    await h.repo.updateMemberCheck(USER, h.clock.toISOString(), null, "conta_inativa");
+    await h.update(privateCommand(ADMIN_ID, "/reverificar cadete"));
+    await h.update(privateCommand(USER, "/start"));
+    expect(h.callsOf("createChatInviteLink")).toHaveLength(2);
+    expect(h.callsOf("unbanChatMember")).toHaveLength(0);
+  });
+});
+
 describe("/stats por grupo", () => {
   it("mostra total, com cordão e sem cordão, contando quem já estava no grupo e verificou", async () => {
     const h = new Harness();

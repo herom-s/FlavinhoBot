@@ -20,7 +20,7 @@ import {
 } from "../services/context";
 import { removeFromChats, safeDecline, sendDm } from "../services/telegram";
 import { adminReply, adminScope } from "./adminScope";
-import { peerfinder } from "./peerfinder";
+import { LOGIN_RE, peerfinder } from "./peerfinder";
 
 export const GRANDFATHER_KEY = "grandfather_deadline";
 
@@ -32,7 +32,6 @@ const fmt = (iso: string) =>
 const userLink = (id: number, username: string | null) =>
   username ? `@${escapeHtml(username)}` : `<a href="tg://user?id=${id}">${id}</a>`;
 
-const LOGIN_RE = /^[a-z0-9_-]{1,32}$/i;
 const DESCRIPTION_MAX = 3000;
 
 function args(ctx: Context): string[] {
@@ -277,10 +276,7 @@ export function registerAdminCommands(bot: Bot, s: Services): void {
     try {
       user = await s.intra.getUser(login.toLowerCase());
     } catch (err) {
-      return void (await reply(
-        ctx,
-        `Erro ao consultar a Intra: ${escapeHtml(String(err).slice(0, 120))}`,
-      ));
+      return void (await reply(ctx, msg.erroIntra(String(err).slice(0, 120))));
     }
     if (!user) return void (await reply(ctx, `Não achei <b>${escapeHtml(login)}</b> na Intra.`));
     const override = await s.repo.getOverride(user.login);

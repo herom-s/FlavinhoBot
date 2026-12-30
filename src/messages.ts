@@ -204,6 +204,27 @@ export const msg = {
   rateLimited: "Calma, jovem, uma coisa de cada vez 😅 Tenta de novo em um minutinho.",
   apenasPrivado: "Esse comando é só no privado, jovem 😉",
 
+  // ---------- /vincular ----------
+  usoVincular:
+    "Uso: <code>/vincular login @usuario</code> (ou o ID do Telegram, ou respondendo uma mensagem da pessoa).\n" +
+    "Serve pra quem a Intra não deixa logar, como em freeze. Confirme antes que o login é mesmo da pessoa.",
+  vincularNaoAchei: (who: string) =>
+    `Não conheço <b>${escapeHtml(who)}</b>: pelo @ só acho quem já vi nos grupos ou já verificou. ` +
+    "Use o ID do Telegram (a pessoa descobre no @userinfobot) ou responda uma mensagem dela.",
+  vinculado: (login: string, who: string, dmSent: boolean) =>
+    `🔗 <b>${escapeHtml(login)}</b> agora está ligado a ${escapeHtml(who)} e tem o cordão. ` +
+    (dmSent
+      ? "Mandei os links e o botão de convites no privado."
+      : "Não consegui mandar DM: peça pra pessoa abrir o bot e mandar /start pra pegar os convites."),
+  vincularNegado: (login: string, motivo: DenyReason) =>
+    `❌ Não vinculei <b>${escapeHtml(login)}</b>: ${motivoAdmin[motivo]}.`,
+  vincularOcupado: (who: string, login: string) =>
+    `❌ Não vinculei: ${escapeHtml(who)} já está ligado ao login <b>${escapeHtml(login)}</b>.`,
+  vinculadoAviso:
+    "Um admin ligou esse login ao seu Telegram. Pra ver o que eu guardo, manda /privacidade; " +
+    "se não for você ou quiser apagar tudo, manda /apagar_dados.",
+  erroIntra: (error: string) => `Erro ao consultar a Intra: ${escapeHtml(error)}`,
+
   // ---------- avisos nos chats ----------
   avisoGrandfather: (prazo: Date, botUsername: string) =>
     `Jovens, tem gente elegante por aqui 👀 Quem entrou antes de mim, faz /start comigo no privado ` +
