@@ -3,6 +3,7 @@ import {
   avaliarElegibilidade,
   decidirAcesso,
   membroVerificado,
+  possivelFreeze,
   type EligibilityConfig,
   type IntraUser,
 } from "../src/domain/eligibility";
@@ -89,51 +90,58 @@ describe("avaliarElegibilidade", () => {
     expect(avaliarElegibilidade(user, AGORA, config).motivo).toBe("cursus_nao_iniciado");
   });
 
-  it("6. nega blackhole vencido", () => {
+  it("6. cursus encerrado pela rotina da meia-noite é blackhole", () => {
     expect(avaliarElegibilidade(u(blackhole), AGORA, config)).toEqual({
       status: "NEGAR",
       motivo: "blackhole",
     });
   });
 
-  it("6. freeze: blackhole vencido com conta ativa continua cadete", () => {
-    expect(avaliarElegibilidade(u(freeze), AGORA, config)).toEqual({
-      status: "PERMITIR",
-      motivo: "cadete_ativo",
+  it("6. ban: encerrado durante o dia com conta inativa, mesmo com blackhole vencido", () => {
+    const user = u(inativo);
+    expect(avaliarElegibilidade(user, AGORA, config)).toEqual({
+      status: "NEGAR",
+      motivo: "conta_inativa",
     });
+    user.cursus_users![0]!.blackholed_at = "2026-11-08T03:00:00.000Z";
+    expect(avaliarElegibilidade(user, AGORA, config).motivo).toBe("conta_inativa");
   });
 
-  it("6. blackhole exatamente agora conta como vencido", () => {
-    const user = u(cadete);
-    user["active?"] = false;
-    user.cursus_users![1]!.blackholed_at = AGORA.toISOString();
-    expect(avaliarElegibilidade(user, AGORA, config).motivo).toBe("blackhole");
-  });
-
-  it("7. nega cursus encerrado sem alumni", () => {
+  it("6. nega cursus encerrado com conta ativa e sem alumni", () => {
     expect(avaliarElegibilidade(u(encerrado), AGORA, config)).toEqual({
       status: "NEGAR",
       motivo: "cursus_encerrado",
     });
   });
 
-  it("8. nega conta inativa", () => {
-    expect(avaliarElegibilidade(u(inativo), AGORA, config)).toEqual({
-      status: "NEGAR",
-      motivo: "conta_inativa",
-    });
+  it("7. freeze: cursus aberto entra com blackhole vencido ou conta inativa", () => {
+    const inativa = u(cadete);
+    inativa["active?"] = false;
+    for (const user of [u(freeze), inativa]) {
+      expect(avaliarElegibilidade(user, AGORA, config)).toEqual({
+        status: "PERMITIR",
+        motivo: "cadete_ativo",
+      });
+      expect(possivelFreeze(user, AGORA, config)).toBe(true);
+    }
   });
 
-  it("9. permite cadete ativo", () => {
+  it("possivelFreeze não marca cadete regular, alumni nem cursus encerrado", () => {
+    for (const user of [u(cadete), u(alumni), u(blackhole), u(inativo)]) {
+      expect(possivelFreeze(user, AGORA, config)).toBe(false);
+    }
+  });
+
+  it("7. permite cadete ativo", () => {
     expect(avaliarElegibilidade(u(cadete), AGORA, config)).toEqual({
       status: "PERMITIR",
       motivo: "cadete_ativo",
     });
   });
 
-  it("9. cadete com blackhole no futuro e end_date futuro é permitido", () => {
+  it("7. cadete com blackhole no futuro e end_at futuro é permitido", () => {
     const user = u(cadete);
-    user.cursus_users![1]!.end_date = "2030-01-01T00:00:00.000Z";
+    user.cursus_users![1]!.end_at = "2030-01-01T00:00:00.000Z";
     expect(avaliarElegibilidade(user, AGORA, config).status).toBe("PERMITIR");
   });
 

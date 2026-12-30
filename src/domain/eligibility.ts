@@ -5,7 +5,7 @@
 export interface IntraCursusUser {
   cursus_id: number;
   begin_at: string | null;
-  end_date?: string | null;
+  end_at?: string | null;
   blackholed_at?: string | null;
   grade?: string | null;
 }
@@ -57,6 +57,15 @@ function jaPassou(iso: string | null | undefined, agora: Date): boolean {
   return !Number.isNaN(t) && t <= agora.getTime();
 }
 
+/**
+ * A rotina da Intra encerra quem caiu no blackhole logo após a meia-noite de São Paulo; um ban é
+ * encerrado à mão, durante o dia. É só um indício, para o motivo mostrado: os dois ficam de fora.
+ */
+function encerradoPelaRotina(endAt: string): boolean {
+  const saoPaulo = new Date(Date.parse(endAt) - 3 * 3_600_000);
+  return saoPaulo.getUTCHours() === 0 && saoPaulo.getUTCMinutes() < 10;
+}
+
 export function avaliarElegibilidade(
   user: IntraUser,
   agora: Date,
@@ -85,20 +94,22 @@ export function avaliarElegibilidade(
     return negar("cursus_nao_iniciado");
   }
 
-  // 6. blackhole. A data sozinha não basta: em freeze a Intra mantém o blackholed_at antigo (já
-  // vencido) com a conta ativa. Quem realmente caiu no blackhole tem a conta desativada.
-  if (jaPassou(cursus42.blackholed_at, agora) && user["active?"] === false) {
-    return negar("blackhole");
+  // 6. cursus encerrado. É o que separa quem saiu de quem está em freeze: no freeze a conta pode
+  // ficar inativa e o blackholed_at pode vencer, mas o cursus continua aberto.
+  if (cursus42.end_at && jaPassou(cursus42.end_at, agora)) {
+    if (encerradoPelaRotina(cursus42.end_at)) return negar("blackhole");
+    return negar(user["active?"] === false ? "conta_inativa" : "cursus_encerrado");
   }
 
-  // 7. cursus encerrado ("e não é alumni" já está garantido: alumni retornou no passo 3)
-  if (jaPassou(cursus42.end_date, agora)) return negar("cursus_encerrado");
-
-  // 8. conta inativa
-  if (user["active?"] === false) return negar("conta_inativa");
-
-  // 9.
+  // 7.
   return permitir("cadete_ativo");
+}
+
+/** Cadete com o cursus aberto, mas com a conta inativa ou o blackhole vencido: provável freeze. */
+export function possivelFreeze(user: IntraUser, agora: Date, config: EligibilityConfig): boolean {
+  if (avaliarElegibilidade(user, agora, config).motivo !== "cadete_ativo") return false;
+  const cursus42 = user.cursus_users?.find((c) => c.cursus_id === config.mainCursusId);
+  return user["active?"] === false || jaPassou(cursus42?.blackholed_at, agora);
 }
 
 export type OverrideType = "allow" | "deny";

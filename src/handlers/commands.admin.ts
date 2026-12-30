@@ -3,6 +3,7 @@ import type { MemberRecord, OverrideRecord } from "../db/repository";
 import {
   avaliarElegibilidade,
   decidirAcesso,
+  possivelFreeze,
   type AllowReason,
   type DenyReason,
   type EligibilityResult,
@@ -128,6 +129,10 @@ function describeIntraUser(
     );
   }
 
+  if (possivelFreeze(user, now, cfg)) {
+    lines.push("<i>🧊 Possível freeze: o 42cursus continua aberto</i>");
+  }
+
   const campi = (user.campus_users ?? []).map((c) => {
     const ok = !cfg.allowedCampusIds.length || cfg.allowedCampusIds.includes(c.campus_id);
     return `${c.campus_id}${c.is_primary ? " (principal)" : ""}${ok ? " ✓" : " ✗"}`;
@@ -150,7 +155,7 @@ function describeIntraUser(
         : (CURSUS_NAME[c.cursus_id] ?? `Cursus ${c.cursus_id}`);
     lines.push(`<b>${name}</b>${c.grade ? ` · ${escapeHtml(c.grade)}` : ""}`);
     if (c.begin_at) lines.push(`   início ${dateOnly(c.begin_at)}`);
-    if (c.end_date) lines.push(`   fim ${dateOnly(c.end_date)} (${relative(c.end_date, now)})`);
+    if (c.end_at) lines.push(`   fim ${dateOnly(c.end_at)} (${relative(c.end_at, now)})`);
     if (c.blackholed_at) {
       const passed = Date.parse(c.blackholed_at) <= now.getTime();
       lines.push(

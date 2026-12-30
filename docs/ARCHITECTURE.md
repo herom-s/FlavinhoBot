@@ -61,10 +61,11 @@ O algoritmo da spec está em [`src/domain/eligibility.ts`](../src/domain/eligibi
 3. Alumni → libera (`alumni`)
 4. Sem o 42cursus (`cursus_id` 21) → nega (`pisciner_ou_sem_cursus`)
 5. 42cursus ainda não começou → nega (`cursus_nao_iniciado`)
-6. Blackhole vencido **e conta inativa** → nega (`blackhole`). Com a conta ativa, segue: é o caso de quem está em freeze, quando a Intra mantém a data antiga do blackhole
-7. Cursus encerrado → nega (`cursus_encerrado`)
-8. Conta inativa → nega (`conta_inativa`)
-9. Caso contrário → libera (`cadete_ativo`)
+6. 42cursus encerrado (`end_at` já passou) → nega. O motivo é uma estimativa para os admins:
+   - encerrado logo após a meia-noite de São Paulo, pela rotina da Intra → `blackhole`
+   - encerrado em outro horário, com a conta inativa → `conta_inativa` (possível ban)
+   - encerrado em outro horário, com a conta ativa → `cursus_encerrado`
+7. Caso contrário → libera (`cadete_ativo`)
 
 Por cima disso, `decidirAcesso()` aplica a tabela `overrides`: `deny` vence tudo e `allow` libera mesmo quem o algoritmo negaria. Fora da função pura, o fluxo ainda nega quando a conta da Intra já está ligada a outro Telegram (`conta_compartilhada`).
 
@@ -163,7 +164,7 @@ Para trocar de banco (Postgres no Supabase ou Neon, por exemplo), implemente a i
 
 **Contagem por grupo no `/stats`.** A Bot API não lista membros, só o total (`getChatMemberCount`). "Com cordão" são os membros verificados que o bot sabe que estão no grupo: quem entrou ou falou depois da chegada do bot, e quem verificou pelo `/start` (no fim da verificação o bot consulta `getChatMember` em cada grupo protegido). O resto do total aparece como "sem cordão".
 
-**Freeze e blackhole.** A spec negava qualquer `blackholed_at` vencido. Na prática, quem está em freeze tem a data de blackhole vencida e a conta **ativa**; quem caiu no blackhole tem a conta **inativa** (comparamos uma conta de cada pelo `/intra`). Por isso o passo 6 exige as duas coisas. Se a Intra demorar para desativar a conta de alguém recém-caído, a revalidação diária pega depois.
+**Freeze, ban e blackhole.** A spec negava qualquer `blackholed_at` vencido e qualquer conta inativa. Comparando contas reais, quem está em freeze pode ter a data vencida ou a conta inativa, mas o 42cursus continua **aberto** (`end_at` nulo); quem foi banido ou caiu no blackhole tem o cursus **encerrado**. Por isso só o encerramento nega. A Intra não informa ban nem freeze para o nosso app (`/closes` e `/anti_grav_units_users` respondem 403), então "possível ban", "provável blackhole" e "possível freeze" são indícios. A evidência é pequena: dois casos de freeze, só um deles com a conta inativa.
 
 **Descrição dos grupos.** A Bot API não devolve `description` no `getChat` para grupos que fazem parte de uma Comunidade do Telegram (só o campo `community`, com id e nome). Por isso os admins definem a descrição com `/descricao` (coluna `custom_description`), que vale por cima da do Telegram e não é apagada pelas atualizações.
 

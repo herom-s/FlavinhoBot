@@ -65,15 +65,15 @@ sequenceDiagram
 
 As regras de elegibilidade ficam numa função pura, [`avaliarElegibilidade()`](src/domain/eligibility.ts):
 
-| Situação na Intra                                     | Resultado    |
-| ----------------------------------------------------- | ------------ |
-| Alumni (`alumni? = true`)                             | entra        |
-| 42cursus iniciado, sem blackhole vencido, conta ativa | entra        |
-| Staff, se `ALLOW_STAFF=true`                          | entra        |
-| Só C Piscine, sem 42cursus                            | fica de fora |
-| Blackhole vencido ou cursus encerrado                 | fica de fora |
-| 42cursus ainda não começou                            | fica de fora |
-| Campus fora de `ALLOWED_CAMPUS_IDS`                   | fica de fora |
+| Situação na Intra                                       | Resultado    |
+| ------------------------------------------------------- | ------------ |
+| Alumni (`alumni? = true`)                               | entra        |
+| 42cursus iniciado e aberto (inclui quem está em freeze) | entra        |
+| Staff, se `ALLOW_STAFF=true`                            | entra        |
+| Só C Piscine, sem 42cursus                              | fica de fora |
+| 42cursus encerrado (blackhole, ban)                     | fica de fora |
+| 42cursus ainda não começou                              | fica de fora |
+| Campus fora de `ALLOWED_CAMPUS_IDS`                     | fica de fora |
 
 Admins podem abrir exceções com `/allow` e bloquear com `/deny`.
 

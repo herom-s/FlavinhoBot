@@ -301,7 +301,7 @@ export const motivoAdmin: Record<DenyReason, string> = {
   campus_nao_permitido: "campus não permitido",
   pisciner_ou_sem_cursus: "pisciner / sem 42cursus",
   cursus_nao_iniciado: "42cursus não iniciado",
-  blackhole: "blackhole",
+  blackhole: "provável blackhole",
   cursus_encerrado: "cursus encerrado",
   conta_inativa: "conta inativa (possível ban)",
   denylist: "denylist",

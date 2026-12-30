@@ -8,7 +8,7 @@
     {
       "cursus_id": 21,
       "begin_at": "2023-03-06T11:00:00.000Z",
-      "end_date": null,
+      "end_at": "2025-09-01T03:01:02.000Z",
       "blackholed_at": "2025-09-01T11:00:00.000Z",
       "grade": "Learner"
     }
